@@ -1,0 +1,21 @@
+services:
+  grepbase-db:
+    ports:
+      - "5432:5432"
+
+  grepbase-redis:
+    ports:
+      - "6379:6379"
+
+  grepbase-minio:
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  grepbase-api:
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"

@@ -1,0 +1,70 @@
+services:
+  grepbase-db:
+    image: postgres:16-alpine
+    container_name: grepbase-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-grepbase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grepbase_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-grepbase}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grepbase} -d ${POSTGRES_DB:-grepbase}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  grepbase-redis:
+    image: redis:7-alpine
+    container_name: grepbase-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  grepbase-minio:
+    image: rustfs/rustfs:latest
+    container_name: grepbase-minio
+    restart: unless-stopped
+    environment:
+      RUSTFS_ROOT_USER: ${MINIO_ROOT_USER:-grepbase_minio}
+      RUSTFS_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-grepbase_minio_password}
+    volumes:
+      - storage_data:/data
+
+  grepbase-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grepbase-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-grepbase}:${POSTGRES_PASSWORD:-grepbase_dev_password}@grepbase-db:5432/${POSTGRES_DB:-grepbase}
+      REDIS_URL: redis://grepbase-redis:6379/0
+      MINIO_ENDPOINT: http://grepbase-minio:9000
+    ports:
+      - "8000:8000"
+    depends_on:
+      grepbase-db:
+        condition: service_healthy
+      grepbase-redis:
+        condition: service_healthy
+      grepbase-minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
