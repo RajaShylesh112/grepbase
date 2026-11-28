@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Radio, Send } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 
 export function RealtimePage() {
@@ -46,45 +47,56 @@ export function RealtimePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">Realtime Inspector</h1>
-      <div className="flex flex-wrap items-center gap-2">
+      <div>
+        <h1 className="text-lg font-semibold text-sb-text">Realtime Inspector</h1>
+        <p className="text-xs text-sb-muted">
+          Subscribe to Postgres table changes and broadcast channels over WebSockets.
+        </p>
+      </div>
+
+      <div className="sb-card flex flex-wrap items-center gap-2 p-4">
         <input
           type="text"
           value={table}
           onChange={(e) => setTable(e.target.value)}
           placeholder="Table"
-          className="rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm"
+          className="sb-input font-mono text-xs"
         />
         <input
           type="text"
           value={channel}
           onChange={(e) => setChannel(e.target.value)}
           placeholder="Channel"
-          className="rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm"
+          className="sb-input font-mono text-xs"
         />
-        <button
-          type="button"
-          onClick={connect}
-          className="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
-        >
+        <button type="button" onClick={connect} className="sb-btn-primary py-1.5 text-xs">
+          <Radio className="h-3.5 w-3.5" />
           {connected ? "Reconnect" : "Connect WebSocket"}
         </button>
         {connected && (
           <button
             type="button"
             onClick={sendBroadcast}
-            className="rounded border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-800"
+            className="sb-btn-secondary py-1.5 text-xs"
           >
+            <Send className="h-3.5 w-3.5" />
             Send Broadcast
           </button>
         )}
       </div>
 
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="mb-2 text-xs text-zinc-400">
-          Status: {connected ? "Connected" : "Disconnected"}
+      <div className="sb-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-sb-border bg-sb-surface-2/50 px-4 py-2 text-xs">
+          <span className="font-medium text-sb-text">Event Stream</span>
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+              connected ? "bg-sb-brand/15 text-sb-brand" : "bg-sb-surface-2 text-sb-muted"
+            }`}
+          >
+            {connected ? "Connected" : "Disconnected"}
+          </span>
         </div>
-        <pre className="max-h-80 overflow-y-auto text-xs text-emerald-300">
+        <pre className="max-h-80 overflow-y-auto p-4 font-mono text-xs text-sb-brand">
           {events.length ? events.join("\n") : "No events received yet."}
         </pre>
       </div>

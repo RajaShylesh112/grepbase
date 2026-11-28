@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Database, Shield } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { apiFetch } from "../lib/api";
 import { ErrorBanner } from "../components/ErrorBanner";
-import type { RestListResponse, RlsPolicyResponse, TableMetadata } from "../types/api";
+import type { RlsPolicyResponse, TableMetadata } from "../types/api";
 
 export function DatabasePage() {
   const { activeProject } = useAuth();
@@ -11,6 +12,7 @@ export function DatabasePage() {
   const queryClient = useQueryClient();
   const [selectedTable, setSelectedTable] = useState<string>("");
   const [policyName, setPolicyName] = useState("");
+  const [command, setCommand] = useState("ALL");
   const [usingExpr, setUsingExpr] = useState("true");
   const [error, setError] = useState<unknown>(null);
 
@@ -20,14 +22,8 @@ export function DatabasePage() {
     enabled: Boolean(projectId),
   });
 
-  const activeTable = selectedTable || tables[0]?.name || "";
-
-  const { data: rowsData } = useQuery({
-    queryKey: ["rest-rows", projectId, activeTable],
-    queryFn: () =>
-      apiFetch<RestListResponse>(`/api/v1/projects/${projectId}/rest/${activeTable}?limit=50`),
-    enabled: Boolean(projectId && activeTable),
-  });
+  const activeMeta = tables.find((t) => t.name === selectedTable) ?? tables[0];
+  const activeTable = activeMeta?.name ?? "";
 
   const { data: policies = [] } = useQuery({
     queryKey: ["policies", projectId, activeTable],
@@ -43,7 +39,7 @@ export function DatabasePage() {
     try {
       await apiFetch(`/api/v1/projects/${projectId}/tables/${activeTable}/policies`, {
         method: "POST",
-        body: JSON.stringify({ name: policyName, command: "ALL", using_expr: usingExpr }),
+        body: JSON.stringify({ name: policyName, command, using_expr: usingExpr }),
       });
       setPolicyName("");
       await queryClient.invalidateQueries({ queryKey: ["policies", projectId, activeTable] });
@@ -52,11 +48,24 @@ export function DatabasePage() {
     }
   }
 
-  if (!projectId) return <p className="text-sm text-zinc-400">Select a project first.</p>;
+  if (!projectId) {
+    return (
+      <div className="sb-card p-6 text-sm text-sb-muted">
+        Select or create a project first to inspect schemas and RLS policies.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">Database & RLS</h1>
+      <div>
+        <h1 className="text-lg font-semibold text-sb-text">Database &amp; RLS Policies</h1>
+        <p className="text-xs text-sb-muted">
+          Inspect table columns and manage Postgres Row-Level Security policies for{" "}
+          <span className="font-mono text-sb-brand">{activeProject.schema_name}</span>.
+        </p>
+      </div>
+
       <ErrorBanner error={error} />
 
       <div className="flex flex-wrap gap-2">
@@ -65,65 +74,116 @@ export function DatabasePage() {
             key={t.name}
             type="button"
             onClick={() => setSelectedTable(t.name)}
-            className={`rounded-md border px-3 py-1.5 text-sm ${
+            className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition ${
               activeTable === t.name
-                ? "border-emerald-500 bg-emerald-500/15 text-emerald-300"
-                : "border-zinc-800 bg-zinc-900 text-zinc-300"
+                ? "border-sb-brand/50 bg-sb-brand/10 text-sb-brand"
+                : "border-sb-border bg-sb-surface text-sb-muted hover:text-sb-text"
             }`}
           >
-            {t.name} ({t.columns.length} cols)
+            <Database className="h-3.5 w-3.5" />
+            {t.name}
+            <span className="font-mono text-[10px] opacity-75">({t.columns.length})</span>
           </button>
         ))}
         {tables.length === 0 && (
-          <p className="text-sm text-zinc-400">No tables yet. Create one in SQL Editor or AI Assistant.</p>
+          <p className="text-xs text-sb-muted">
+            No tables yet. Create one in SQL Editor or AI Assistant.
+          </p>
         )}
       </div>
 
-      {activeTable && (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-            <h2 className="mb-3 text-sm font-semibold text-zinc-300">
-              Rows in <span className="text-emerald-400">{activeTable}</span> ({rowsData?.total ?? 0})
-            </h2>
-            <pre className="text-xs text-zinc-300">{JSON.stringify(rowsData?.data ?? [], null, 2)}</pre>
+      {activeMeta && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Schema Columns Table */}
+          <div className="sb-card overflow-hidden lg:col-span-6">
+            <div className="border-b border-sb-border bg-sb-surface-2/50 px-4 py-2.5 text-xs font-semibold text-sb-text">
+              Columns in <span className="font-mono text-sb-brand">{activeMeta.name}</span>
+            </div>
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-sb-border text-sb-muted">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Column</th>
+                  <th className="px-4 py-2 font-medium">Type</th>
+                  <th className="px-4 py-2 font-medium">Nullable</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-sb-border">
+                {activeMeta.columns.map((col) => (
+                  <tr key={col.name} className="hover:bg-sb-surface-2/40">
+                    <td className="px-4 py-2 text-sb-text">{col.name}</td>
+                    <td className="px-4 py-2 text-sb-brand">{col.data_type}</td>
+                    <td className="px-4 py-2 text-sb-muted">{col.is_nullable ? "YES" : "NO"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-zinc-300">RLS Policies ({policies.length})</h2>
-            <ul className="space-y-1 text-xs text-zinc-300">
+          {/* RLS Policy Manager */}
+          <div className="sb-card space-y-4 p-4 lg:col-span-6">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sb-text">
+              <Shield className="h-4 w-4 text-sb-brand" />
+              RLS Policies ({policies.length})
+            </div>
+
+            <div className="space-y-2">
               {policies.map((p) => (
-                <li key={p.policyname} className="rounded bg-zinc-950 px-3 py-2">
-                  <span className="font-semibold text-emerald-400">{p.policyname}</span> ({p.cmd}) —{" "}
-                  <code>{p.qual ?? p.with_check}</code>
-                </li>
+                <div
+                  key={p.policyname}
+                  className="flex items-center justify-between rounded-md border border-sb-border bg-sb-bg px-3 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-mono font-semibold text-sb-brand">{p.policyname}</span>
+                    <span className="ml-2 rounded bg-sb-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-sb-muted">
+                      {p.cmd}
+                    </span>
+                  </div>
+                  <code className="font-mono text-sb-text">{p.qual ?? p.with_check}</code>
+                </div>
               ))}
-            </ul>
-            <form onSubmit={handleCreatePolicy} className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                required
-                placeholder="policy_name"
-                value={policyName}
-                onChange={(e) => setPolicyName(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs"
-              />
-              <input
-                type="text"
-                required
-                placeholder="USING expression"
-                value={usingExpr}
-                onChange={(e) => setUsingExpr(e.target.value)}
-                className="flex-1 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs"
-              />
-              <button
-                type="submit"
-                className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
-              >
-                Add Policy
-              </button>
+              {policies.length === 0 && (
+                <p className="text-xs text-sb-muted">No RLS policies defined on this table yet.</p>
+              )}
+            </div>
+
+            <form onSubmit={handleCreatePolicy} className="space-y-2 border-t border-sb-border pt-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="policy_name"
+                  value={policyName}
+                  onChange={(e) => setPolicyName(e.target.value)}
+                  className="sb-input text-xs sm:col-span-2"
+                />
+                <select
+                  value={command}
+                  onChange={(e) => setCommand(e.target.value)}
+                  className="sb-input text-xs"
+                >
+                  <option value="ALL">ALL</option>
+                  <option value="SELECT">SELECT</option>
+                  <option value="INSERT">INSERT</option>
+                  <option value="UPDATE">UPDATE</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="USING expression (e.g. true)"
+                  value={usingExpr}
+                  onChange={(e) => setUsingExpr(e.target.value)}
+                  className="sb-input flex-1 font-mono text-xs"
+                />
+                <button type="submit" className="sb-btn-primary py-1.5 text-xs">
+                  Add Policy
+                </button>
+              </div>
             </form>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Sparkles } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { apiFetch } from "../lib/api";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -32,38 +33,45 @@ export function AiAssistantPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">AI Schema Assistant</h1>
+      <div>
+        <h1 className="text-lg font-semibold text-sb-text">AI Schema Assistant</h1>
+        <p className="text-xs text-sb-muted">
+          Describe your data model in natural language to generate validated Postgres DDL.
+        </p>
+      </div>
+
       <ErrorBanner error={error} />
 
-      <form onSubmit={handleGenerate} className="space-y-3">
+      <form onSubmit={handleGenerate} className="sb-card space-y-3 p-4">
         <textarea
           rows={4}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Describe your database schema in plain English..."
-          className="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-sm"
+          className="sb-input w-full text-xs"
         />
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 text-xs text-zinc-300">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-xs text-sb-muted">
             <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
             Apply validated SQL directly to project schema
           </label>
           <button
             type="submit"
             disabled={loading || !activeProject}
-            className="rounded bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="sb-btn-primary py-1.5 text-xs"
           >
+            <Sparkles className="h-3.5 w-3.5" />
             {loading ? "Generating..." : "Generate Schema"}
           </button>
         </div>
       </form>
 
       {result && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="mb-2 text-xs text-emerald-400">
+        <div className="sb-card overflow-hidden">
+          <div className="border-b border-sb-border bg-sb-surface-2/50 px-4 py-2 text-xs font-medium text-sb-brand">
             {result.applied ? "Applied to schema" : "Preview only (validated DDL)"}
           </div>
-          <pre className="overflow-x-auto font-mono text-xs text-zinc-200">{result.sql}</pre>
+          <pre className="overflow-x-auto p-4 font-mono text-xs text-sb-text">{result.sql}</pre>
         </div>
       )}
     </div>
