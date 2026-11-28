@@ -26,16 +26,35 @@ async def test_create_project_provisions_schema(
     project_id = uuid4()
     schema_name = f"project_{project_id.hex}"
 
-    # 1st fetchrow: get_current_user, 2nd fetchrow: INSERT INTO public.projects
+    # 1st fetchrow: get_current_user, 2nd: INSERT projects, 3rd & 4th: INSERT api_keys
+    now = datetime.now(UTC)
     mock_db_conn.fetchrow = AsyncMock(
         side_effect=[
-            {"id": user_id, "email": "owner@grepbase.io", "created_at": datetime.now(UTC)},
+            {"id": user_id, "email": "owner@grepbase.io", "created_at": now},
             {
                 "id": project_id,
                 "owner_id": user_id,
                 "name": "my-app",
                 "schema_name": schema_name,
-                "created_at": datetime.now(UTC),
+                "created_at": now,
+            },
+            {
+                "id": uuid4(),
+                "project_id": project_id,
+                "name": "Default anon key",
+                "role": "anon",
+                "key_prefix": "gb_anon_12345678",
+                "revoked_at": None,
+                "created_at": now,
+            },
+            {
+                "id": uuid4(),
+                "project_id": project_id,
+                "name": "Default service_role key",
+                "role": "service_role",
+                "key_prefix": "gb_service_12345",
+                "revoked_at": None,
+                "created_at": now,
             },
         ]
     )

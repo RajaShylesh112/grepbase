@@ -64,6 +64,43 @@ services:
       timeout: 5s
       retries: 5
 
+  grepbase-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grepbase-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-grepbase}:${POSTGRES_PASSWORD:-grepbase_dev_password}@grepbase-db:5432/${POSTGRES_DB:-grepbase}
+      REDIS_URL: redis://grepbase-redis:6379/0
+    command: python -m app.workers.job_worker
+    depends_on:
+      grepbase-db:
+        condition: service_healthy
+      grepbase-redis:
+        condition: service_healthy
+
+  grepbase-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: grepbase-frontend
+    restart: unless-stopped
+
+  grepbase-nginx:
+    image: nginx:1.27-alpine
+    container_name: grepbase-nginx
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - grepbase-api
+      - grepbase-frontend
+
 volumes:
   postgres_data:
   redis_data:

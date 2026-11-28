@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.api_keys import ApiKeyCreatedResponse
+
 
 class ProjectCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -21,6 +23,7 @@ class ProjectResponse(BaseModel):
     name: str
     schema_name: str
     created_at: datetime
+    api_keys: list[ApiKeyCreatedResponse] = []
 
 
 class SqlExecuteRequest(BaseModel):

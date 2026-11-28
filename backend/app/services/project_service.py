@@ -6,7 +6,9 @@ from uuid import UUID, uuid4
 import asyncpg
 
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
+from app.models.api_keys import ApiKeyCreatedResponse, ApiKeyRole
 from app.models.projects import ProjectCreate, ProjectResponse, SqlExecuteResponse
+from app.services.api_key_service import generate_api_key
 
 _SCHEMA_NAME_RE = re.compile(r"^project_[0-9a-f]{32}$")
 
@@ -42,8 +44,38 @@ class ProjectService:
                 schema_name,
             )
             await conn.execute(f'CREATE SCHEMA "{schema_name}"')
+            await conn.execute(f'GRANT USAGE ON SCHEMA "{schema_name}" TO grepbase_authenticated')
+            await conn.execute(
+                f'ALTER DEFAULT PRIVILEGES IN SCHEMA "{schema_name}" '
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO grepbase_authenticated"
+            )
+            await conn.execute(
+                f'ALTER DEFAULT PRIVILEGES IN SCHEMA "{schema_name}" '
+                "GRANT USAGE, SELECT ON SEQUENCES TO grepbase_authenticated"
+            )
 
-        return ProjectResponse.model_validate(dict(row))
+            created_keys: list[ApiKeyCreatedResponse] = []
+            roles: tuple[tuple[ApiKeyRole, str], ...] = (
+                ("anon", "Default anon key"),
+                ("service_role", "Default service_role key"),
+            )
+            for role, name in roles:
+                raw_key, key_prefix, key_hash = generate_api_key(role)
+                key_row = await conn.fetchrow(
+                    """
+                    INSERT INTO public.api_keys (project_id, name, role, key_prefix, key_hash)
+                    VALUES ($1, $2, $3, $4, $5)
+                    RETURNING id, project_id, name, role, key_prefix, revoked_at, created_at
+                    """,
+                    project_id,
+                    name,
+                    role,
+                    key_prefix,
+                    key_hash,
+                )
+                created_keys.append(ApiKeyCreatedResponse(**dict(key_row), plaintext_key=raw_key))
+
+        return ProjectResponse(**dict(row), api_keys=created_keys)
 
     async def list_projects(self, owner_id: UUID) -> list[ProjectResponse]:
         """List all projects owned by the given user."""

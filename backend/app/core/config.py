@@ -16,6 +16,14 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str = "redis://localhost:6379/0"
+    minio_endpoint: str = "http://localhost:9000"
+    minio_public_endpoint: str = "http://localhost:9000"
+    minio_root_user: str = "grepbase_minio"
+    minio_root_password: str = "grepbase_minio_password"
+    ai_provider: str = "none"
+    gemini_api_key: str = ""
+    ollama_base_url: str = "http://localhost:11434"
+    ai_model: str = "gemini-2.5-flash"
     secret_key: str
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7

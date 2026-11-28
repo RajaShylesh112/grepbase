@@ -19,3 +19,7 @@ services:
     environment:
       ENVIRONMENT: development
       DEBUG: "true"
+
+  grepbase-worker:
+    volumes:
+      - ./backend:/app
